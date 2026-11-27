@@ -3,7 +3,7 @@ package otp
 import (
 	"bytes"
 	"crypto/hmac"
-	"crypto/sha1" //nolint:gosec // G505: the reference implementation the RFC vectors are checked against
+	"crypto/sha1" //nolint:gosec // G505: The reference HMAC must use SHA-1 to match the RFC vectors.
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/binary"
@@ -275,7 +275,7 @@ func TestURIRoundTrip(t *testing.T) {
 		{Issuer: "Example Co", Account: "alice@example.com", Secret: rfcSHA1},
 		{Account: "bob", Secret: rfcSHA256, Algorithm: SHA256, Digits: 8, Period: time.Minute},
 		{Issuer: "a:b/c?d&e=f g+h%", Account: "x:y/z", Secret: rfcSHA512, Algorithm: SHA512, Kind: HOTP, Counter: 42},
-		{Issuer: "日本", Account: "ü", Secret: rfcSHA1, Kind: HOTP}, //nolint:gosmopolitan // non-ASCII labels are what the test encodes
+		{Issuer: "日本", Account: "ü", Secret: rfcSHA1, Kind: HOTP}, //nolint:gosmopolitan // The fixture exercises Unicode labels in URI round trips.
 	}
 	for _, k := range keys {
 		uri, err := k.URI()

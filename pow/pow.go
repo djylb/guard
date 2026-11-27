@@ -243,7 +243,8 @@ func New(c Config) (*Challenger, error) {
 	if difficulty == 0 {
 		difficulty = DefaultDifficulty
 	}
-	if err := checkDifficulty(difficulty); err != nil {
+	checked, err := checkedDifficulty(difficulty)
+	if err != nil {
 		return nil, err
 	}
 	ttl := c.TTL
@@ -287,14 +288,14 @@ func New(c Config) (*Challenger, error) {
 		}
 		store = m
 	}
-	return &Challenger{now: now, store: store, signer: signer, ttl: ttl, skew: skew, difficulty: uint8(difficulty)}, nil
+	return &Challenger{now: now, store: store, signer: signer, ttl: ttl, skew: skew, difficulty: checked}, nil
 }
 
-func checkDifficulty(d int) error {
+func checkedDifficulty(d int) (uint8, error) {
 	if d < 1 || d > math.MaxUint8 {
-		return fmt.Errorf("%w: difficulty %d outside 1..255", ErrInvalidConfig, d)
+		return 0, fmt.Errorf("%w: difficulty %d outside 1..255", ErrInvalidConfig, d)
 	}
-	return nil
+	return uint8(d), nil
 }
 
 // Issue returns a new challenge at the configured difficulty, bound to
@@ -313,10 +314,11 @@ func (c *Challenger) IssueDifficulty(difficulty int, binding ...string) (string,
 	if c == nil || c.signer == nil {
 		return "", ErrUninitialized
 	}
-	if err := checkDifficulty(difficulty); err != nil {
+	checked, err := checkedDifficulty(difficulty)
+	if err != nil {
 		return "", err
 	}
-	return c.issue(uint8(difficulty), binding), nil //nolint:gosec // G115: checkDifficulty above bounds it to 1..255
+	return c.issue(checked, binding), nil
 }
 
 func (c *Challenger) issue(difficulty uint8, binding []string) string {

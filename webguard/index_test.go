@@ -48,12 +48,12 @@ func linearPrefixes(tb testing.TB, list []string) []netip.Prefix {
 
 // byteN returns a byte in [0, n), n at most 256.
 func byteN(r *rand.Rand, n int) byte {
-	return byte(r.IntN(n)) //nolint:gosec // G115: n is at most 256
+	return byte(r.IntN(n)) //nolint:gosec // G115: IntN returns at most 255 for these bounds.
 }
 
 // v4 returns the address 10.0.0.0 + i, i below 1<<24.
 func v4(i int) netip.Addr {
-	return netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}) //nolint:gosec // G115: the bytes of i are wanted
+	return netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}) //nolint:gosec // G115: Truncation extracts the three octets of the address suffix.
 }
 
 func randHostName(r *rand.Rand) string {
@@ -94,7 +94,7 @@ func randHostValue(r *rand.Rand, bracket bool) string {
 }
 
 func TestHostSetMatchesLinear(t *testing.T) {
-	r := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // G404: a reproducible sequence is the point
+	r := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // G404: The fixed PCG seed makes the test sequence reproducible.
 	for round := range 300 {
 		rules := make([]linearHost, 0, 12)
 		var set hostSet
@@ -191,7 +191,7 @@ func randAddr(r *rand.Rand) netip.Addr {
 }
 
 func TestPrefixSetMatchesLinear(t *testing.T) {
-	r := rand.New(rand.NewPCG(3, 4)) //nolint:gosec // G404: a reproducible sequence is the point
+	r := rand.New(rand.NewPCG(3, 4)) //nolint:gosec // G404: The fixed PCG seed makes the test sequence reproducible.
 	for round := range 500 {
 		list := make([]string, 0, 16)
 		for range r.IntN(cap(list)) {

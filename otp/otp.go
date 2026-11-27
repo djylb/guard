@@ -54,7 +54,7 @@ package otp
 
 import (
 	"crypto/rand"
-	"crypto/sha1" //nolint:gosec // G505: HOTP and TOTP define HMAC-SHA1 (RFC 4226), the default algorithm of authenticator apps
+	"crypto/sha1" //nolint:gosec // G505: HMAC-SHA1 implements RFC 4226 HOTP and the default RFC 6238 TOTP algorithm.
 	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/subtle"
@@ -175,7 +175,7 @@ func (a Algorithm) sizes() (block, digest int) {
 func (a Algorithm) sum(out *[sha512.Size]byte, b []byte) []byte {
 	switch a {
 	case SHA1:
-		d := sha1.Sum(b) //nolint:gosec // G401: as for the import
+		d := sha1.Sum(b) //nolint:gosec // G401: The HMAC-SHA1 variant requires this digest.
 		return out[:copy(out[:], d[:])]
 	case SHA256:
 		d := sha256.Sum256(b)

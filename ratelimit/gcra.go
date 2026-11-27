@@ -62,11 +62,11 @@ type GCRA struct {
 }
 
 func (g *GCRA) tat() int64 {
-	return int64(g.word ^ signBit) //nolint:gosec // G115: the bits are the two's complement form wanted
+	return int64(g.word ^ signBit) //nolint:gosec // G115: Undoing the sign-bit bias recovers the signed bit pattern.
 }
 
 func (g *GCRA) setTat(t int64) {
-	g.word = uint64(t) ^ signBit //nolint:gosec // G115: as in tat
+	g.word = uint64(t) ^ signBit //nolint:gosec // G115: The sign-bit bias encodes all signed times as unsigned words.
 }
 
 // Allow takes n units at now, a time in nanoseconds from any origin that
@@ -95,13 +95,11 @@ func (g *GCRA) Allow(now int64, r Rate, n int) (ok bool, wait time.Duration) {
 // documentation; it is computed in 128 bits so that no input overflows.
 func (g *GCRA) take(now, interval, burst int64, n int) (ok bool, wait time.Duration) {
 	tat := max(g.tat(), now)
-	// n, interval and burst are not negative here, and tat >= now, so the
-	// conversions keep their values and the difference is exact modulo 2^64.
-	debt := uint64(tat) - uint64(now)                 //nolint:gosec // G115: see above
-	hi, lo := bits.Mul64(uint64(n), uint64(interval)) //nolint:gosec // G115: see above
+	debt := uint64(tat) - uint64(now)                 //nolint:gosec // G115: Since tat >= now, subtraction modulo 2^64 gives the exact debt.
+	hi, lo := bits.Mul64(uint64(n), uint64(interval)) //nolint:gosec // G115: The caller supplies nonnegative n and interval.
 	lo, carry := bits.Add64(lo, debt, 0)
 	hi += carry
-	capHi, capLo := bits.Mul64(uint64(burst), uint64(interval)) //nolint:gosec // G115: see above
+	capHi, capLo := bits.Mul64(uint64(burst), uint64(interval)) //nolint:gosec // G115: The caller supplies nonnegative burst and interval.
 	if hi > capHi || hi == capHi && lo > capLo {
 		over, borrow := bits.Sub64(lo, capLo, 0)
 		if hi-capHi-borrow != 0 || over > math.MaxInt64 {

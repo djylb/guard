@@ -135,13 +135,13 @@ func New(c Config) (*Limiter, error) {
 		return nil, fmt.Errorf("%w: capacity %d", ErrInvalidConfig, c.Capacity)
 	}
 	per := max(capacity/Shards, 1)
-	size := 1 << bits.Len(uint(per-1)) // a power of two, at least per
+	size := uint(1) << bits.Len(uint(per-1)) // a power of two, at least per
 	l := &Limiter{seed: maphash.MakeSeed(), origin: time.Now(), shards: make([]shard, Shards)}
 	for i := range l.shards {
 		s := &l.shards[i]
 		s.limit = per
 		s.buckets = make([]int32, size)
-		s.mask = uint64(size - 1) //nolint:gosec // G115: size is a positive power of two
+		s.mask = uint64(size - 1)
 		s.nodes = make([]node, 1, min(per+1, startNodes))
 	}
 	return l, nil
@@ -240,7 +240,7 @@ func (s *shard) get(key string, h uint64) int32 {
 			copy(grown, s.nodes)
 			s.nodes = grown
 		}
-		i = int32(len(s.nodes)) //nolint:gosec // limit <= MaxCapacity/Shards
+		i = int32(len(s.nodes)) //nolint:gosec // G115: The shard limits node indices to MaxCapacity/Shards.
 		s.nodes = append(s.nodes, node{})
 	} else {
 		i = s.tail

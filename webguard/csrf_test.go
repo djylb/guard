@@ -181,7 +181,7 @@ func TestCSRFHandler(t *testing.T) {
 			r.Header.Set("X-Session", tt.session)
 		}
 		if tt.header != "" {
-			r.Header.Set(DefaultCSRFHeader, tt.header) //nolint:canonicalheader // the constant keeps the conventional CSRF spelling; Header canonicalises it
+			r.Header.Set("X-Csrf-Token", tt.header)
 		}
 		if tt.ctype != "" {
 			r.Header.Set("Content-Type", tt.ctype)
@@ -298,7 +298,7 @@ func TestCSRFHandlerAllocs(t *testing.T) {
 	tok, _ := x.Token("s1")
 	w := httptest.NewRecorder()
 	ok := httptest.NewRequest(http.MethodPost, "http://localhost/x", nil)
-	ok.Header.Set("x-csrf-token", tok) //nolint:canonicalheader // the lower-case spelling is the point: header names match case-insensitively
+	ok.Header.Set("X-Csrf-Token", tok)
 	missing := httptest.NewRequest(http.MethodPost, "http://localhost/x", nil)
 	missing.Header.Set("Content-Type", "application/json; charset=utf-8")
 	quiet := mustCSRF(t, CSRFConfig{Now: clk.Now, Key: testKey, Deny: func(http.ResponseWriter, *http.Request, error) {}})

@@ -120,6 +120,7 @@
 package failban
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -507,13 +508,13 @@ func New[K comparable](c Config) (*Limiter[K], error) {
 	default:
 		return nil, fmt.Errorf("%w: unknown %v", ErrInvalidConfig, c.Full)
 	}
-	threshold := orDefault(c.Threshold, DefaultThreshold)
+	threshold := cmp.Or(c.Threshold, DefaultThreshold)
 	if num.U64(threshold) > math.MaxUint32 {
 		return nil, fmt.Errorf("%w: Threshold %d exceeds the failure counts", ErrInvalidConfig, threshold)
 	}
-	window := orDefault(c.Window, DefaultWindow)
-	ban := orDefault(c.BanDuration, DefaultBanDuration)
-	maxBan := orDefault(c.MaxBanDuration, ban)
+	window := cmp.Or(c.Window, DefaultWindow)
+	ban := cmp.Or(c.BanDuration, DefaultBanDuration)
+	maxBan := cmp.Or(c.MaxBanDuration, ban)
 	if maxBan < ban {
 		return nil, fmt.Errorf("%w: MaxBanDuration %v shorter than BanDuration %v", ErrInvalidConfig, maxBan, ban)
 	}
@@ -521,8 +522,8 @@ func New[K comparable](c Config) (*Limiter[K], error) {
 	if cooldown == 0 && maxBan > ban {
 		cooldown = maxBan
 	}
-	capacity := orDefault(c.MaxPending, DefaultMaxPending)
-	maxBans := orDefault(c.MaxBans, DefaultMaxBans)
+	capacity := cmp.Or(c.MaxPending, DefaultMaxPending)
+	maxBans := cmp.Or(c.MaxBans, DefaultMaxBans)
 	n := num.Shards(c.Shards, min(capacity, maxBans), runtime.GOMAXPROCS(0))
 	l := &Limiter[K]{
 		clock:     clock.New(c.Now),
@@ -545,14 +546,6 @@ func New[K comparable](c Config) (*Limiter[K], error) {
 		s.maxBans = (maxBans + n - 1) / n
 	}
 	return l, nil
-}
-
-//nolint:ireturn // T is a number type, not an interface
-func orDefault[T int | time.Duration](v, def T) T {
-	if v == 0 {
-		return def
-	}
-	return v
 }
 
 func (l *Limiter[K]) ready() bool {

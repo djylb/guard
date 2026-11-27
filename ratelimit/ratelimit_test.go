@@ -61,7 +61,7 @@ func (l *refLimiter) penalize(key string, r Rate, n int, now time.Time) {
 
 // newRNG returns a reproducible random sequence.
 func newRNG(a, b uint64) *rand.Rand {
-	return rand.New(rand.NewPCG(a, b)) //nolint:gosec // G404: a reproducible sequence is the point
+	return rand.New(rand.NewPCG(a, b)) //nolint:gosec // G404: The fixed PCG seed makes the test sequence reproducible.
 }
 
 func mustNew(tb testing.TB, c Config) *Limiter {
@@ -461,8 +461,8 @@ func TestEvictionForgetsOnlyDebt(t *testing.T) {
 
 // shardOf builds a bare shard with at most limit keys and a small table,
 // so that tests drive the LRU and the hash chains with chosen hashes.
-func shardOf(limit, buckets int) *shard {
-	return &shard{limit: limit, buckets: make([]int32, buckets), mask: uint64(buckets - 1), //nolint:gosec // G115: buckets is positive
+func shardOf(limit int, buckets uint) *shard {
+	return &shard{limit: limit, buckets: make([]int32, buckets), mask: uint64(buckets - 1),
 		nodes: make([]node, 1, 2)}
 }
 
@@ -562,9 +562,9 @@ func TestConcurrent(t *testing.T) {
 	base := l.origin
 	var wg sync.WaitGroup
 	var admitted atomic.Int64
-	for w := range 8 {
+	for w := range uint64(8) {
 		wg.Go(func() {
-			rng := newRNG(uint64(w), 3) //nolint:gosec // G115: w is a small index
+			rng := newRNG(w, 3)
 			for i := range 20000 {
 				key := strconv.Itoa(rng.IntN(1000))
 				now := base.Add(time.Duration(i) * time.Microsecond)
