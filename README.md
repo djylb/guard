@@ -405,10 +405,15 @@ token, err := csrf.Token(sessionID(r)) // hidden field "csrf_token" or header X-
    `LoopbackHosts`. This stops DNS rebinding: a malicious site whose name
    resolves to `127.0.0.1` still sends its own name as Host.
 3. **Cross-origin check** for unsafe methods, using `http.CrossOriginProtection`
-   (Sec-Fetch-Site, then Origin against Host). Because the Host was
-   checked first, the Origin fallback is safe. `TrustedOrigins` admits
+   (Sec-Fetch-Site, then Origin against Host). `TrustedOrigins` admits
    named origins. With `RequireOrigin`, requests that carry neither
    header must have a same-origin Referer.
+
+On a service available under arbitrary names, `webguard.Config{AnyHost: true,
+RequireOrigin: true}` skips the Host allowlist while keeping the cross-origin
+checks, including the Referer fallback. `AnyHost` disables DNS rebinding
+protection. Require independent authentication on the protected endpoints.
+Existing peer restrictions still apply when configured.
 
 **Behind a reverse proxy**, `RemoteAddr` is the proxy. List the proxies in
 `TrustedProxies`: `ClientAddr` then reads the client's address from

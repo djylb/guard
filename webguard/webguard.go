@@ -111,8 +111,10 @@ var (
 	// ErrCrossOrigin reports an unsafe request from another origin, or
 	// with no evidence of its origin when RequireOrigin is set.
 	ErrCrossOrigin = errors.New("webguard: cross-origin request")
-	// ErrInvalidConfig reports a Config that New cannot use.
-	ErrInvalidConfig = errors.New("webguard: invalid config")
+	// ErrInvalid reports a Config that New cannot use.
+	ErrInvalid = errors.New("webguard: invalid config")
+	// ErrInvalidConfig is the error used for invalid configuration.
+	ErrInvalidConfig = ErrInvalid
 
 	errPeerAddr  = fmt.Errorf("%w: %w", ErrPeer, ErrClientAddr)
 	errForwarded = fmt.Errorf("%w: forwarded by a peer that is not a trusted proxy", ErrPeer)
@@ -149,6 +151,10 @@ type Config struct {
 	// X-Real-IP, works too, and "Forwarded" reads the for parameters of
 	// RFC 7239. It must be a valid header name.
 	ForwardedHeader string
+	// AnyHost skips the Host allowlist. Origin, Fetch-Metadata and any
+	// configured Referer and peer checks still apply. This disables DNS
+	// rebinding protection, so authenticate requests independently.
+	AnyHost bool
 	// LoopbackHosts also allows the Host names that only a loopback
 	// server answers to: "localhost" and loopback IP addresses, on any
 	// port.
@@ -185,6 +191,7 @@ type jsonConfig struct {
 	Peers           []string `json:"peers,omitempty"`
 	TrustedProxies  []string `json:"trusted_proxies,omitempty"`
 	ForwardedHeader string   `json:"forwarded_header"`
+	AnyHost         bool     `json:"any_host,omitempty"`
 	LoopbackHosts   bool     `json:"loopback_hosts"`
 	LoopbackPeers   bool     `json:"loopback_peers"`
 	RequireOrigin   bool     `json:"require_origin"`
@@ -193,15 +200,18 @@ type jsonConfig struct {
 
 //goland:noinspection GoMixedReceiverTypes
 func (c *Config) json() jsonConfig {
-	return jsonConfig{c.Hosts, c.TrustedOrigins, c.Peers, c.TrustedProxies, c.ForwardedHeader,
-		c.LoopbackHosts, c.LoopbackPeers, c.RequireOrigin, c.SecurityHeaders}
+	return jsonConfig{
+		Hosts: c.Hosts, TrustedOrigins: c.TrustedOrigins, Peers: c.Peers, TrustedProxies: c.TrustedProxies,
+		ForwardedHeader: c.ForwardedHeader, AnyHost: c.AnyHost, LoopbackHosts: c.LoopbackHosts,
+		LoopbackPeers: c.LoopbackPeers, RequireOrigin: c.RequireOrigin, SecurityHeaders: c.SecurityHeaders,
+	}
 }
 
 // UnmarshalJSON reads a Config from a JSON object such as
 //
 //	{"hosts": ["admin.example.com"], "trusted_proxies": ["10.0.0.2", "10.0.0.3"], "require_origin": true}
 //
-// with the fields hosts, trusted_origins, loopback_hosts, loopback_peers,
+// with the fields hosts, trusted_origins, any_host, loopback_hosts, loopback_peers,
 // peers, trusted_proxies, forwarded_header, require_origin and
 // security_headers. Fields that are absent keep their value; unknown,
 // repeated and null fields are an error, and names must match exactly.
@@ -215,7 +225,7 @@ func (c *Config) UnmarshalJSON(data []byte) error {
 	}
 	c.Hosts, c.TrustedOrigins, c.Peers, c.TrustedProxies = v.Hosts, v.TrustedOrigins, v.Peers, v.TrustedProxies
 	c.ForwardedHeader, c.LoopbackHosts, c.LoopbackPeers = v.ForwardedHeader, v.LoopbackHosts, v.LoopbackPeers
-	c.RequireOrigin, c.SecurityHeaders = v.RequireOrigin, v.SecurityHeaders
+	c.AnyHost, c.RequireOrigin, c.SecurityHeaders = v.AnyHost, v.RequireOrigin, v.SecurityHeaders
 	return nil
 }
 
@@ -245,6 +255,7 @@ type Guard struct {
 	hosts         hostSet
 	peers         prefixSet
 	proxies       prefixSet
+	anyHost       bool
 	loopbackHosts bool
 	loopbackPeers bool
 	requireOrigin bool
@@ -252,15 +263,16 @@ type Guard struct {
 	rfc7239       bool // forwarded is the Forwarded header of RFC 7239
 }
 
-// New returns a Guard configured by c. It requires at least one allowed
-// host: Hosts or LoopbackHosts.
+// New returns a Guard configured by c. Unless AnyHost is enabled, it
+// requires Hosts or LoopbackHosts.
 func New(c Config) (*Guard, error) {
-	if len(c.Hosts) == 0 && !c.LoopbackHosts {
+	if len(c.Hosts) == 0 && !c.LoopbackHosts && !c.AnyHost {
 		return nil, fmt.Errorf("%w: no allowed hosts", ErrInvalidConfig)
 	}
 	g := &Guard{
 		deny:          c.Deny,
 		cop:           http.NewCrossOriginProtection(),
+		anyHost:       c.AnyHost,
 		loopbackHosts: c.LoopbackHosts,
 		loopbackPeers: c.LoopbackPeers,
 		requireOrigin: c.RequireOrigin,
@@ -345,7 +357,7 @@ func (g *Guard) Check(r *http.Request) error {
 			return ErrPeer
 		}
 	}
-	if !g.allowedHost(r.Host) {
+	if !g.anyHost && !g.allowedHost(r.Host) {
 		return ErrHost
 	}
 	if g.cop.Check(r) != nil {
